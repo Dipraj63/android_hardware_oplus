@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2024-2025 The LineageOS Project
+ * SPDX-FileCopyrightText: 2024-2026 The LineageOS Project
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -8,6 +8,7 @@
 #include <aidl/vendor/oplus/hardware/touch/IOplusTouch.h>
 
 #include <android-base/logging.h>
+#include <android-base/properties.h>
 #include <android/binder_manager.h>
 
 #include <OplusTouchConstants.h>
@@ -28,9 +29,14 @@ bool isDeviceSpecificModeSupported(Mode type, bool* _aidl_return) {
     switch (type) {
 #ifndef TAP_TO_WAKE_NODE
         case Mode::DOUBLE_TAP_TO_WAKE:
+#endif
+        case Mode::LOW_POWER:
+        case Mode::SUSTAINED_PERFORMANCE:
+        case Mode::FIXED_PERFORMANCE:
+        case Mode::GAME:
+        case Mode::GAME_LOADING:
             *_aidl_return = true;
             return true;
-#endif
         default:
             return false;
     }
@@ -68,6 +74,19 @@ bool setDeviceSpecificMode(Mode type, bool enabled) {
             return true;
         }
 #endif
+        case Mode::LOW_POWER:
+            ::android::base::SetProperty("vendor.oplus.perf.hal_lowpower", enabled ? "1" : "0");
+            return true;
+        case Mode::GAME:
+        case Mode::SUSTAINED_PERFORMANCE:
+        case Mode::FIXED_PERFORMANCE:
+            ::android::base::SetProperty("vendor.oplus.perf.hal_game", enabled ? "1" : "0");
+            return true;
+        case Mode::GAME_LOADING:
+            if (enabled) {
+                ::android::base::SetProperty("vendor.oplus.perf.hal_game", "1");
+            }
+            return true;
         case Mode::INTERACTIVE: {
             const std::string instance = std::string() + ICharger::descriptor + "/default";
             std::shared_ptr<ICharger> charger = ICharger::fromBinder(
